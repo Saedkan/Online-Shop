@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.example.domain.DuplicateOrder;
 import org.example.domain.InvalidTransition;
 import org.example.domain.OrderNotFound;
+import org.example.domain.UsernameAlreadyExists;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -63,6 +64,11 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(DuplicateOrder.class)
     ResponseEntity<ApiError> duplicate(DuplicateOrder ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(UsernameAlreadyExists.class)
+    ResponseEntity<ApiError> usernameTaken(UsernameAlreadyExists ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request);
     }
 

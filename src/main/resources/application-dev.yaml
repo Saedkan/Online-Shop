@@ -13,6 +13,10 @@ app:
   jwt:
     # Classroom value, 32 characters or more. HS256 needs at least 256 bits.
     secret: online-shop-dev-secret-change-me-0123456789
+  dev:                              # 👈 ВНУТРИ app, на уровне с downstream и jwt
+    clerk-password: ${DEV_CLERK_PASSWORD:}
+    manager-password: ${DEV_MANAGER_PASSWORD:}
+
 logging:
   level:
     org.springframework.security: DEBUG
