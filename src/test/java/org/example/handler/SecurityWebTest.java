@@ -1,11 +1,13 @@
 package org.example.handler;
 
+import com.jayway.jsonpath.JsonPath;
 import org.example.domain.Order;
 import org.example.domain.OrderStatus;
 import org.example.security.ApiAccessDeniedHandler;
 import org.example.security.ApiAuthenticationEntryPoint;
 import org.example.security.SecurityConfig;
 import org.example.security.TokenService;
+import org.example.security.UserRegistrationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -17,11 +19,14 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,6 +36,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,6 +86,9 @@ class SecurityWebTest {
     @MockitoBean
     private TokenService tokenService;
 
+    @MockitoBean
+    private UserRegistrationService userRegistrationService;
+
     @Test
     void getOrderWithoutTokenIs401AndDoesNotCallService() throws Exception {
         UUID id = UUID.randomUUID();
@@ -110,7 +119,7 @@ class SecurityWebTest {
     void managerOnPayCallsService() throws Exception {
         UUID id = UUID.randomUUID();
         when(service.pay(eq(id), eq("manager")))
-                .thenReturn(new Order(id, "ORD-9", OrderStatus.PAID, "Laptop"));
+                .thenReturn(new Order(id, "ORD-9", OrderStatus.PAID, "Laptop", "Notes"));
 
         mockMvc.perform(post("/api/v1/orders/{id}/pay", id)
                         .with(jwt().jwt(j -> j.subject("manager"))
@@ -139,17 +148,64 @@ class SecurityWebTest {
 
     @Test
     void createIsAllowedForClerk() throws Exception {
-        when(service.register(any(UUID.class), eq("ORD-2"), eq("Phone")))
+        when(service.register(any(UUID.class), eq("ORD-2"), eq("Phone"), eq("Notes")))
                 .thenAnswer(invocation -> new Order(
-                        invocation.getArgument(0), "ORD-2", OrderStatus.CART, "Phone"));
+                        invocation.getArgument(0), "ORD-2", OrderStatus.CART, "Phone", "Notes"));
 
         mockMvc.perform(post("/api/v1/orders")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"businessKey":"ORD-2","title":"Phone"}
+                                {"businessKey":"ORD-2","title":"Phone","description":"Notes"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("CART"));
+    }
+
+    @Test
+    void givenCorrelationHeaderIsEchoedOn401() throws Exception {
+        mockMvc.perform(get("/api/v1/orders/{id}", UUID.randomUUID())
+                        .header(CorrelationIds.HEADER, "shop-4421"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(CorrelationIds.HEADER, "shop-4421"))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.correlationId").value("shop-4421"));
+    }
+
+    @Test
+    void missingCorrelationHeaderBecomesOneUuid() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/orders/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+
+        String id = result.getResponse().getHeader(CorrelationIds.HEADER);
+        assertThat(id).matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        String bodyId = JsonPath.read(result.getResponse().getContentAsString(), "$.correlationId");
+        assertThat(bodyId).isEqualTo(id);
+    }
+
+    @Test
+    void oversizedCorrelationHeaderIsReplaced() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/orders/{id}", UUID.randomUUID())
+                        .header(CorrelationIds.HEADER, "a".repeat(65)))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+
+        String id = result.getResponse().getHeader(CorrelationIds.HEADER);
+        assertThat(id).isNotEqualTo("a".repeat(65));
+        assertThat(id).matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        String bodyId = JsonPath.read(result.getResponse().getContentAsString(), "$.correlationId");
+        assertThat(bodyId).isEqualTo(id);
+    }
+
+    @Test
+    void forbiddenUsesTheSameCorrelationId() throws Exception {
+        mockMvc.perform(post("/api/v1/orders/{id}/pay", UUID.randomUUID())
+                        .header(CorrelationIds.HEADER, "shop-4421")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK"))))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string(CorrelationIds.HEADER, "shop-4421"))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.correlationId").value("shop-4421"));
     }
 }

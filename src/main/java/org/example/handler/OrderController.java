@@ -56,7 +56,7 @@ public class OrderController {
             content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<OrderResponse> create(@Valid @RequestBody CreateOrderRequest request) {
         UUID id = UUID.randomUUID();
-        Order order = service.register(id, request.businessKey(), request.title());
+        Order order = service.register(id, request.businessKey(), request.title(), request.description());
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .path("/{id}")
                 .buildAndExpand(id)
@@ -91,7 +91,7 @@ public class OrderController {
     @ApiResponse(responseCode = "409", description = "CONFLICT: only CART orders can be updated",
             content = @Content(schema = @Schema(implementation = ApiError.class)))
     public OrderResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateOrderRequest request) {
-        return OrderResponse.from(service.update(id, request.title()));
+        return OrderResponse.from(service.update(id, request.title(), request.description()));
     }
 
     @DeleteMapping(path = "/{id}")

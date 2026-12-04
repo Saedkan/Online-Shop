@@ -1,12 +1,12 @@
 package org.example.persistence;
 
-import org.example.config.Application;
+import org.example.config.PersistenceConfig;
 import org.example.domain.OrderStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.test.context.ContextConfiguration;
+import org.springframework.context.annotation.Import;
 
 import java.util.UUID;
 
@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@ContextConfiguration(classes = Application.class)
+@Import(PersistenceConfig.class)
 class OrderJpaRepositorySliceTest {
 
     @Autowired
@@ -28,7 +28,7 @@ class OrderJpaRepositorySliceTest {
     @Test
     void savesAndFindsByBusinessKey() {
         UUID id = UUID.randomUUID();
-        repository.saveAndFlush(new OrderEntity(id, "ORD-SLICE", OrderStatus.CART, "Slice"));
+        repository.saveAndFlush(new OrderEntity(id, "ORD-SLICE", OrderStatus.CART, "Slice", "Notes"));
 
         assertThat(repository.findByBusinessKey("ORD-SLICE"))
                 .isPresent()

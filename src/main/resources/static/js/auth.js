@@ -1,13 +1,48 @@
 (() => {
   let accessToken = null;
-  let currentOrderId = null;
+  let manager = false;
+  let orders = [];
+  let selectedId = null;
 
   const loginPanel = document.getElementById("login-panel");
+  const registerPanel = document.getElementById("register-panel");
   const sessionPanel = document.getElementById("session-panel");
   const resultPanel = document.getElementById("result-panel");
   const resultBody = document.getElementById("result-body");
   const sessionSummary = document.getElementById("session-summary");
-  const orderHint = document.getElementById("order-hint");
+  const orderList = document.getElementById("order-list");
+  const emptyOrders = document.getElementById("empty-orders");
+  const detailEmpty = document.getElementById("detail-empty");
+  const detailBody = document.getElementById("detail-body");
+  const detailMeta = document.getElementById("detail-meta");
+  const roleHint = document.getElementById("role-hint");
+  const editTitle = document.getElementById("edit-title");
+  const editDescription = document.getElementById("edit-description");
+  const saveButton = document.getElementById("btn-save");
+  const deleteButton = document.getElementById("btn-delete");
+  const payButton = document.getElementById("btn-pay");
+  const rememberedKey = "online-shop-order-ids";
+
+  function readIds() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(rememberedKey) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeIds(ids) {
+    localStorage.setItem(rememberedKey, JSON.stringify(ids));
+  }
+
+  function remember(id) {
+    writeIds([id, ...readIds().filter((stored) => stored !== id)]);
+  }
+
+  function forget(id) {
+    writeIds(readIds().filter((stored) => stored !== id));
+  }
 
   function correlationId() {
     return crypto.randomUUID();
@@ -54,12 +89,106 @@
     return { response, body };
   }
 
+  function selectedOrder() {
+    return orders.find((order) => order.id === selectedId) || null;
+  }
+
+  function renderList() {
+    orderList.replaceChildren();
+    emptyOrders.classList.toggle("hidden", orders.length > 0);
+    for (const order of orders) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      if (order.id === selectedId) {
+        button.classList.add("selected");
+      }
+      const key = document.createElement("span");
+      key.className = "order-key";
+      key.textContent = order.businessKey;
+      const title = document.createElement("span");
+      title.className = "order-title";
+      title.textContent = order.title;
+      const status = document.createElement("span");
+      status.className = "status";
+      status.textContent = order.status;
+      button.append(key, title, status);
+      button.addEventListener("click", () => selectOrder(order.id));
+      item.append(button);
+      orderList.append(item);
+    }
+  }
+
+  function renderDetail() {
+    const order = selectedOrder();
+    const cart = order && order.status === "CART";
+    detailEmpty.classList.toggle("hidden", Boolean(order));
+    detailBody.classList.toggle("hidden", !order);
+    if (!order) {
+      return;
+    }
+    detailMeta.textContent =
+      `number: ${order.businessKey}\n` +
+      `status: ${order.status}`;
+    editTitle.value = order.title;
+    editDescription.value = order.description || "";
+    editTitle.disabled = !cart;
+    editDescription.disabled = !cart;
+    saveButton.disabled = !cart;
+    deleteButton.disabled = !cart;
+    payButton.disabled = !cart || !manager;
+    if (!manager) {
+      roleHint.textContent = "CLERK can edit and delete a CART order. Pay stays with MANAGER.";
+    } else if (!cart) {
+      roleHint.textContent = "This order is already past CART. Edit, delete, and pay are closed.";
+    } else {
+      roleHint.textContent = "MANAGER can pay this CART order. That moves it to PAID.";
+    }
+  }
+
+  function selectOrder(id) {
+    selectedId = id;
+    renderList();
+    renderDetail();
+  }
+
+  async function loadOrders() {
+    const ids = readIds();
+    const loaded = [];
+    for (const id of ids) {
+      const { response, body } = await api(`/api/v1/orders/${id}`);
+      if (response.status === 404) {
+        continue;
+      }
+      if (!response.ok) {
+        showResult(formatError(response.status, body), "error");
+        if (response.status === 401) {
+          setLoggedOut();
+        }
+        return;
+      }
+      loaded.push(body);
+    }
+    writeIds(loaded.map((order) => order.id));
+    orders = loaded;
+    if (selectedId && !orders.some((order) => order.id === selectedId)) {
+      selectedId = null;
+    }
+    renderList();
+    renderDetail();
+  }
+
   function setLoggedOut() {
     accessToken = null;
-    currentOrderId = null;
+    manager = false;
+    orders = [];
+    selectedId = null;
     loginPanel.classList.remove("hidden");
+    registerPanel.classList.add("hidden");
     sessionPanel.classList.add("hidden");
     document.getElementById("password").value = "";
+    renderList();
+    renderDetail();
   }
 
   async function refreshSession(expiresIn) {
@@ -69,14 +198,48 @@
       setLoggedOut();
       return;
     }
-    const roles = (body.authorities || []).join(", ");
-    sessionSummary.textContent =
-      `username: ${body.username}\n` +
-      `authorities: ${roles}\n` +
-      `expiresIn: ${expiresIn} seconds (15 minutes)`;
+    const authorities = body.authorities || [];
+    manager = authorities.includes("ROLE_MANAGER");
+    const role = manager ? "MANAGER" : "CLERK";
+    sessionSummary.textContent = `${body.username} · ${role} · token ${expiresIn}s`;
     loginPanel.classList.add("hidden");
+    registerPanel.classList.add("hidden");
     sessionPanel.classList.remove("hidden");
+    await loadOrders();
   }
+
+  document.getElementById("btn-show-register").addEventListener("click", () => {
+    loginPanel.classList.add("hidden");
+    registerPanel.classList.remove("hidden");
+  });
+
+  document.getElementById("btn-show-login").addEventListener("click", () => {
+    registerPanel.classList.add("hidden");
+    loginPanel.classList.remove("hidden");
+  });
+
+  document.getElementById("register-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const username = document.getElementById("reg-username").value.trim();
+    const password = document.getElementById("reg-password").value;
+    const role = document.getElementById("reg-role").value;
+
+    const { response, body } = await api("/api/v1/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username, password, role })
+    });
+
+    if (!response.ok) {
+      showResult(formatError(response.status, body), "error");
+      return;
+    }
+
+    document.getElementById("reg-password").value = "";
+    document.getElementById("username").value = username;
+    registerPanel.classList.add("hidden");
+    loginPanel.classList.remove("hidden");
+    showResult(`Account stored as ${body.role}. Sign in with the password you chose.`, null);
+  });
 
   document.getElementById("login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -96,125 +259,84 @@
 
     accessToken = body.accessToken;
     await refreshSession(body.expiresIn);
-    showResult(`Logged in. Token kept in memory only (not shown).\nexpiresIn=${body.expiresIn}`, null);
   });
 
-  document.getElementById("btn-create").addEventListener("click", async () => {
-    const key = `ORD-${Date.now().toString().slice(-6)}`;
+  document.getElementById("create-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const businessKey = document.getElementById("new-key").value.trim();
+    const title = document.getElementById("new-title").value.trim();
+    const description = document.getElementById("new-description").value.trim();
     const { response, body } = await api("/api/v1/orders", {
       method: "POST",
-      body: JSON.stringify({ businessKey: key, title: "Auth desk order" })
+      body: JSON.stringify({ businessKey, title, description })
     });
-
     if (!response.ok) {
       showResult(formatError(response.status, body), response.status === 401 ? "error" : "warn");
       return;
     }
-
-    currentOrderId = body.id;
-    orderHint.textContent = `Last order ${body.id} · status ${body.status}. Try Pay next.`;
-    showResult(
-      `HTTP ${response.status}\n` +
-      `id: ${body.id}\n` +
-      `businessKey: ${body.businessKey}\n` +
-      `status: ${body.status}`,
-      null
-    );
+    document.getElementById("new-key").value = "";
+    document.getElementById("new-title").value = "";
+    document.getElementById("new-description").value = "";
+    remember(body.id);
+    selectedId = body.id;
+    await loadOrders();
+    showResult(`Created ${body.businessKey} · ${body.status}`, null);
   });
 
-  document.getElementById("btn-read").addEventListener("click", async () => {
-    if (!currentOrderId) {
-      showResult("Create an order first.", "warn");
+  document.getElementById("edit-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const order = selectedOrder();
+    if (!order) {
       return;
     }
-    const { response, body } = await api(`/api/v1/orders/${currentOrderId}`);
-    if (!response.ok) {
-      showResult(formatError(response.status, body), "error");
-      return;
-    }
-    showResult(
-      `HTTP ${response.status}\n` +
-      `id: ${body.id}\n` +
-      `businessKey: ${body.businessKey}\n` +
-      `title: ${body.title}\n` +
-      `status: ${body.status}`,
-      null
-    );
-  });
-
-  document.getElementById("btn-update").addEventListener("click", async () => {
-    if (!currentOrderId) {
-      showResult("Create an order first.", "warn");
-      return;
-    }
-    const title = `Updated ${new Date().toLocaleTimeString()}`;
-    const { response, body } = await api(`/api/v1/orders/${currentOrderId}`, {
+    const { response, body } = await api(`/api/v1/orders/${order.id}`, {
       method: "PUT",
-      body: JSON.stringify({ title })
+      body: JSON.stringify({
+        title: editTitle.value.trim(),
+        description: editDescription.value.trim()
+      })
     });
     if (!response.ok) {
       showResult(formatError(response.status, body), "error");
       return;
     }
-    orderHint.textContent = `Last order ${body.id} · status ${body.status} · title ${body.title}`;
-    showResult(
-      `HTTP ${response.status}\n` +
-      `id: ${body.id}\n` +
-      `title: ${body.title}\n` +
-      `status: ${body.status}`,
-      null
-    );
+    await loadOrders();
+    showResult(`Saved ${body.businessKey}`, null);
   });
 
-  document.getElementById("btn-delete").addEventListener("click", async () => {
-    if (!currentOrderId) {
-      showResult("Create an order first.", "warn");
+  deleteButton.addEventListener("click", async () => {
+    const order = selectedOrder();
+    if (!order) {
       return;
     }
-    const id = currentOrderId;
-    const { response, body } = await api(`/api/v1/orders/${id}`, { method: "DELETE" });
+    const { response, body } = await api(`/api/v1/orders/${order.id}`, { method: "DELETE" });
     if (!response.ok) {
       showResult(formatError(response.status, body), "error");
       return;
     }
-    currentOrderId = null;
-    orderHint.textContent = "Order deleted. Create a new one to continue.";
-    showResult(`HTTP ${response.status} — order ${id} deleted`, null);
+    forget(order.id);
+    selectedId = null;
+    await loadOrders();
+    showResult(`Deleted ${order.businessKey}`, null);
   });
 
-  document.getElementById("btn-pay").addEventListener("click", async () => {
-    if (!currentOrderId) {
-      showResult("Create an order first so there is an id to pay.", "warn");
+  payButton.addEventListener("click", async () => {
+    const order = selectedOrder();
+    if (!order) {
       return;
     }
-
-    const before = currentOrderId;
-    const { response, body } = await api(`/api/v1/orders/${before}/pay`, { method: "POST" });
-
-    if (response.status === 403) {
-      const { response: readResponse, body: readBody } = await api(`/api/v1/orders/${before}`);
-      const statusLine = readResponse.ok
-        ? `row status still: ${readBody.status}`
-        : "could not re-read order";
-      showResult(`${formatError(response.status, body)}\n${statusLine}`, "error");
-      return;
-    }
-
+    const { response, body } = await api(`/api/v1/orders/${order.id}/pay`, { method: "POST" });
     if (!response.ok) {
       showResult(formatError(response.status, body), "error");
+      await loadOrders();
       return;
     }
-
-    showResult(
-      `HTTP ${response.status}\n` +
-      `id: ${body.id}\n` +
-      `status: ${body.status} (paid)`,
-      null
-    );
+    await loadOrders();
+    showResult(`${order.businessKey} is now ${body.status}`, null);
   });
 
   document.getElementById("btn-logout").addEventListener("click", () => {
     setLoggedOut();
-    showResult("Logged out. Token dropped. Next API call will be 401.", "warn");
+    showResult("Logged out.", "warn");
   });
 })();

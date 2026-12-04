@@ -31,11 +31,11 @@ public class OrderJpa {
     }
 
     /** Throws DuplicateOrder (unchecked) when business_key already exists. */
-    public void insert(UUID id, String businessKey, OrderStatus status, String title) {
+    public void insert(UUID id, String businessKey, OrderStatus status, String title, String description) {
         try {
             // persist + flush: the INSERT must run now, not at commit,
             // otherwise the duplicate would escape this try/catch.
-            em.persist(new OrderEntity(id, businessKey, status, title));
+            em.persist(new OrderEntity(id, businessKey, status, title, description));
             em.flush();
         } catch (PersistenceException | DataIntegrityViolationException ex) {
             // Inside this class the exception is still Hibernate's own (a PersistenceException):
@@ -65,9 +65,10 @@ public class OrderJpa {
     }
 
     /** Persist a new title. Caller already checked the order may still be edited. */
-    public Order updateTitle(UUID id, String title) {
+    public Order updateDetails(UUID id, String title, String description) {
         OrderEntity entity = repository.findById(id).orElseThrow();
         entity.setTitle(title);
+        entity.setDescription(description);
         em.flush();
         return toDomain(entity);
     }
@@ -88,7 +89,7 @@ public class OrderJpa {
     }
 
     private static Order toDomain(OrderEntity e) {
-        return new Order(e.getId(), e.getBusinessKey(), e.getStatus(), e.getTitle());
+        return new Order(e.getId(), e.getBusinessKey(), e.getStatus(), e.getTitle(), e.getDescription());
     }
 
     private static boolean isUniqueViolation(Throwable ex) {

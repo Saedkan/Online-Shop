@@ -45,10 +45,12 @@ public class ApiSecurityErrors implements AuthenticationEntryPoint, AccessDenied
 
     private void write(HttpServletRequest request, HttpServletResponse response,
                        HttpStatus status, String code, String message) throws IOException {
+        String correlationId = CorrelationIds.current();
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
+        response.setHeader(CorrelationIds.HEADER, correlationId);
         mapper.writeValue(response.getOutputStream(),
-                new ApiError(code, message, CorrelationIds.resolve(request)));
+                new ApiError(code, message, correlationId));
     }
 }

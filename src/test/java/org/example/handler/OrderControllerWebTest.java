@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,18 +67,19 @@ class OrderControllerWebTest {
 
     @Test
     void createReturns201WithLocationAndBody() throws Exception {
-        when(service.register(any(UUID.class), eq("ORD-1"), eq("Laptop")))
+        when(service.register(any(UUID.class), eq("ORD-1"), eq("Laptop"), eq("Notes")))
                 .thenAnswer(invocation -> new Order(
                         invocation.getArgument(0),
                         "ORD-1",
                         OrderStatus.CART,
-                        "Laptop"));
+                        "Laptop",
+                        "Notes"));
 
         MvcResult result = mockMvc.perform(post("/api/v1/orders")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"businessKey":"ORD-1","title":"Laptop"}
+                                {"businessKey":"ORD-1","title":"Laptop","description":"Notes"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.businessKey").value("ORD-1"))
@@ -96,13 +98,13 @@ class OrderControllerWebTest {
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"businessKey":"ORD-1","title":""}
+                                {"businessKey":"ORD-1","title":"","description":"Notes"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION"))
                 .andExpect(jsonPath("$.message").value(containsString("title")));
 
-        verify(service, never()).register(any(), any(), any());
+        verify(service, never()).register(any(), any(), any(), any());
     }
 
     @Test
@@ -118,14 +120,14 @@ class OrderControllerWebTest {
 
     @Test
     void duplicateIs409() throws Exception {
-        when(service.register(any(UUID.class), eq("ORD-1"), eq("Again")))
+        when(service.register(any(UUID.class), eq("ORD-1"), eq("Again"), eq("Notes")))
                 .thenThrow(new DuplicateOrder("ORD-1"));
 
         mockMvc.perform(post("/api/v1/orders")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"businessKey":"ORD-1","title":"Again"}
+                                {"businessKey":"ORD-1","title":"Again","description":"Notes"}
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DUPLICATE"));
@@ -147,9 +149,10 @@ class OrderControllerWebTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .header(ApiExceptionHandler.CORRELATION_HEADER, "caller-corr-42")
                         .content("""
-                                {"businessKey":"","title":"Laptop"}
+                                {"businessKey":"","title":"Laptop","description":"Notes"}
                                 """))
                 .andExpect(status().isBadRequest())
+                .andExpect(header().string(ApiExceptionHandler.CORRELATION_HEADER, "caller-corr-42"))
                 .andExpect(jsonPath("$.code").value("VALIDATION"))
                 .andExpect(jsonPath("$.correlationId").value("caller-corr-42"));
     }
@@ -157,14 +160,14 @@ class OrderControllerWebTest {
     @Test
     void updateReturns200WithNewTitle() throws Exception {
         UUID id = UUID.randomUUID();
-        when(service.update(id, "Phone"))
-                .thenReturn(new Order(id, "ORD-1", OrderStatus.CART, "Phone"));
+        when(service.update(id, "Phone", "Notes"))
+                .thenReturn(new Order(id, "ORD-1", OrderStatus.CART, "Phone", "Notes"));
 
         mockMvc.perform(put("/api/v1/orders/{id}", id)
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"Phone"}
+                                {"title":"Phone","description":"Notes"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.toString()))
@@ -180,25 +183,25 @@ class OrderControllerWebTest {
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":""}
+                                {"title":"","description":"Notes"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION"));
 
-        verify(service, never()).update(any(), any());
+        verify(service, never()).update(any(), any(), any());
     }
 
     @Test
     void updatePaidOrderIs409() throws Exception {
         UUID id = UUID.randomUUID();
-        when(service.update(id, "Phone"))
+        when(service.update(id, "Phone", "Notes"))
                 .thenThrow(new IllegalStateException("only CART orders can be updated; current status is PAID"));
 
         mockMvc.perform(put("/api/v1/orders/{id}", id)
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLERK")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"Phone"}
+                                {"title":"Phone","description":"Notes"}
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONFLICT"));

@@ -13,18 +13,13 @@
   <div class="atmosphere" aria-hidden="true"></div>
   <main class="shell">
     <header class="brand-block">
-      <p class="eyebrow">CSS-3008 · Lab 5</p>
+      <p class="eyebrow">CSS-3008</p>
       <h1 class="brand">Online Shop</h1>
-      <p class="lede">Order lifecycle auth desk. Roles gate who may <strong>pay</strong> a cart.</p>
+      <p class="lede">Order lifecycle auth desk. Roles gate who may <strong>pay</strong> a cart. Accounts are stored in the database.</p>
       <ul class="roles" aria-label="Roles">
         <li><span class="role-name">CLERK</span> — create, read, update, delete (CART only)</li>
         <li><span class="role-name">MANAGER</span> — same CRUD + pay (CART → PAID)</li>
       </ul>
-      <p class="dev-creds">
-        Dev-only logins:
-        <code>clerk</code> / <code>clerk-dev</code> ·
-        <code>manager</code> / <code>manager-dev</code>
-      </p>
     </header>
 
     <section id="login-panel" class="panel">
@@ -39,21 +34,85 @@
           <input id="password" name="password" type="password" required autocomplete="current-password">
         </label>
         <button type="submit">Log in</button>
+        <button type="button" id="btn-show-register" class="ghost">Create account</button>
+      </form>
+    </section>
+
+    <section id="register-panel" class="panel hidden">
+      <h2>Create account</h2>
+      <form id="register-form" autocomplete="on">
+        <label>
+          Username
+          <input id="reg-username" name="username" type="text" required minlength="3" maxlength="64"
+                 pattern="[A-Za-z0-9._\-]+" autocomplete="username">
+        </label>
+        <label>
+          Password
+          <input id="reg-password" name="password" type="password" required minlength="8" maxlength="128"
+                 autocomplete="new-password">
+        </label>
+        <label>
+          Role
+          <select id="reg-role" name="role">
+            <option value="CLERK">CLERK</option>
+            <option value="MANAGER">MANAGER</option>
+          </select>
+        </label>
+        <button type="submit">Create account</button>
+        <button type="button" id="btn-show-login" class="ghost">Back to sign in</button>
       </form>
     </section>
 
     <section id="session-panel" class="panel hidden">
-      <h2>Signed in</h2>
-      <p id="session-summary" class="session-summary"></p>
-      <div class="actions">
-        <button type="button" id="btn-create">Create</button>
-        <button type="button" id="btn-read">Read</button>
-        <button type="button" id="btn-update">Update title</button>
-        <button type="button" id="btn-delete">Delete</button>
-        <button type="button" id="btn-pay" class="accent">Pay</button>
+      <div class="session-bar">
+        <p id="session-summary" class="session-summary"></p>
         <button type="button" id="btn-logout" class="ghost">Log out</button>
       </div>
-      <p id="order-hint" class="hint">Create an order first. Update/delete work only in CART. Pay is MANAGER-only.</p>
+      <div class="desk">
+        <div>
+          <h2>Orders</h2>
+          <form id="create-form">
+            <label>
+              Order number
+              <input id="new-key" name="businessKey" type="text" required maxlength="64" placeholder="ORD-1001">
+            </label>
+            <label>
+              Title
+              <input id="new-title" name="title" type="text" required maxlength="120" placeholder="Laptop">
+            </label>
+            <label>
+              Description
+              <textarea id="new-description" name="description" required maxlength="500" rows="3" placeholder="What this order is for"></textarea>
+            </label>
+            <button type="submit">Create order</button>
+          </form>
+          <p id="empty-orders" class="hint hidden">No orders in this browser yet.</p>
+          <ul id="order-list" class="order-list"></ul>
+        </div>
+        <div id="order-detail">
+          <h2>Selected order</h2>
+          <p id="detail-empty" class="hint">Choose an order from the list.</p>
+          <div id="detail-body" class="hidden">
+            <p id="detail-meta" class="detail-meta"></p>
+            <form id="edit-form">
+              <label>
+                Title
+                <input id="edit-title" name="title" type="text" required maxlength="120">
+              </label>
+              <label>
+                Description
+                <textarea id="edit-description" name="description" required maxlength="500" rows="4"></textarea>
+              </label>
+              <button type="submit" id="btn-save">Save changes</button>
+            </form>
+            <div class="actions">
+              <button type="button" id="btn-delete">Delete</button>
+              <button type="button" id="btn-pay" class="accent">Pay</button>
+            </div>
+            <p id="role-hint" class="hint"></p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="result-panel" class="panel result hidden" aria-live="polite">

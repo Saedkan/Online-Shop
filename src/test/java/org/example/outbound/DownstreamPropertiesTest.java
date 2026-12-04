@@ -2,10 +2,7 @@ package org.example.outbound;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -31,11 +28,8 @@ class DownstreamPropertiesTest {
         assertThat(downstream.timeout()).isEqualTo(Duration.ofSeconds(2));
     }
 
-    @SpringBootApplication(exclude = {
-            DataSourceAutoConfiguration.class,
-            HibernateJpaAutoConfiguration.class,
-            FlywayAutoConfiguration.class
-    })
+    /** Properties only. No component scan, so the HTTP notifier is not created. */
+    @SpringBootConfiguration
     @EnableConfigurationProperties(DownstreamProperties.class)
     static class TestApp {
     }
