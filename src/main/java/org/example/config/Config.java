@@ -4,6 +4,7 @@ import org.example.domain.ForbiddenRule;
 import org.example.domain.Rule;
 import org.example.domain.RuleChain;
 import org.example.domain.TransitionRule;
+import org.example.outbound.BudgetClient;
 import org.example.outbound.DownstreamClients;
 import org.example.outbound.DownstreamProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -40,5 +41,10 @@ public class Config {
         return new RuleChain(
                 List.of(transitionRule, forbiddenRule)
         );
+    }
+
+    @Bean
+    public BudgetClient budgetClient(RestClient.Builder builder, DownstreamProperties props) {
+        return new BudgetClient(DownstreamClients.downstream(builder, props));
     }
 }

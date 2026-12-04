@@ -1,9 +1,7 @@
 package org.example.handler;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.example.domain.DuplicateOrder;
-import org.example.domain.OrderNotFound;
-import org.example.domain.UsernameAlreadyExists;
+import org.example.domain.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -70,6 +68,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     ResponseEntity<ApiError> conflict(IllegalStateException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DownstreamUnavailable.class)
+    ResponseEntity<ApiError> downstreamUnavailable(DownstreamUnavailable ex, HttpServletRequest request) {
+        log.warn("correlationId={} downstream unavailable: {}", CorrelationIds.current(), ex.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "DOWNSTREAM", "downstream unavailable", request);
+    }
+
+    @ExceptionHandler(DownstreamRejected.class)
+    ResponseEntity<ApiError> downstreamRejected(DownstreamRejected ex, HttpServletRequest request) {
+        log.warn("correlationId={} downstream rejected: {}", CorrelationIds.current(), ex.getMessage());
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, "DOWNSTREAM_REJECTED", "downstream rejected the request", request);
     }
 
     private static String describe(ObjectError error) {

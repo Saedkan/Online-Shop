@@ -1,6 +1,7 @@
 package org.example.handler;
 
 import org.example.domain.*;
+import org.example.outbound.BudgetClient;
 import org.example.persistence.OrderJpa;
 import org.example.security.Roles;
 import org.slf4j.Logger;
@@ -17,15 +18,17 @@ import java.util.UUID;
 public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+    private final BudgetClient budgetClient;
 
     private final Rule rule;
     private final OrderJpa orders;
     private final OrderNotifier notifier;
 
-    public OrderService(Rule rule, OrderJpa orders, OrderNotifier notifier) {
+    public OrderService(Rule rule, OrderJpa orders, OrderNotifier notifier, BudgetClient budgetClient) {
         this.rule = rule;
         this.orders = orders;
         this.notifier = notifier;
+        this.budgetClient = budgetClient;
     }
 
     public OrderStatus move(OrderStatus from, OrderStatus to) {
@@ -93,14 +96,19 @@ public class OrderService {
     public Order pay(UUID id, String actor) {
         Order order = orders.find(id).orElseThrow(() -> new OrderNotFound(id));
 
+        if (order.status() == OrderStatus.PAID) {
+            return order; // или бросить InvalidTransition
+        }
+
         // 1. Проверяем бизнес-правило перехода (CART -> PAID)
         rule.check(order.status(), OrderStatus.PAID);
 
+        budgetClient.checkBudget(order.businessKey());
+
         // 2. Обновляем статус в базе (метод void)
         orders.updateStatus(id, OrderStatus.PAID);
+        log.info("correlationId={} order {} paid", CorrelationIds.current(), order.id());
 
-        // 3. Логируем действие для аудита
-        log.info("order {} paid", order.id());
 
         // 4. Возвращаем обновлённый Order (собираем вручную)
         return new Order(

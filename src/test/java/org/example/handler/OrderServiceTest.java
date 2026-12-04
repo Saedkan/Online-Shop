@@ -1,6 +1,7 @@
 package org.example.handler;
 
 import org.example.domain.*;
+import org.example.outbound.BudgetClient;
 import org.example.persistence.OrderJpa;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -21,6 +22,7 @@ class OrderServiceTest {
     private OrderJpa orders;
     private OrderNotifier notifier;
     private OrderService service;
+    private BudgetClient budgetClient;
 
     @BeforeEach
     void setUp() {
@@ -32,7 +34,8 @@ class OrderServiceTest {
         );
         orders = mock(OrderJpa.class);
         notifier = mock(OrderNotifier.class);
-        service = new OrderService(rule, orders, notifier);
+        budgetClient = mock(BudgetClient.class);
+        service = new OrderService(rule, orders, notifier, budgetClient);
     }
 
     @Nested
@@ -126,12 +129,14 @@ class OrderServiceTest {
             UUID id = UUID.randomUUID();
             when(orders.find(id)).thenReturn(Optional.of(
                     new Order(id, "ORD-19", OrderStatus.CART, "Laptop", "Notes")));
+            doNothing().when(budgetClient).checkBudget("ORD-19");
             doNothing().when(orders).updateStatus(id, OrderStatus.PAID);
 
             Order paid = service.pay(id, "manager");
 
             assertEquals(OrderStatus.PAID, paid.status());
             verify(orders).updateStatus(id, OrderStatus.PAID);
+            verify(budgetClient).checkBudget("ORD-19");
         }
 
         @Test
@@ -141,6 +146,33 @@ class OrderServiceTest {
                     new Order(id, "ORD-19", OrderStatus.SHIPPED, "Laptop", "Notes")));
 
             assertThrows(IllegalStateException.class, () -> service.pay(id, "manager"));
+            verify(orders, never()).updateStatus(any(), any());
+            verifyNoInteractions(budgetClient);
+        }
+
+        @Test
+        void payFailsWith503WhenBudgetUnavailable() {
+            UUID id = UUID.randomUUID();
+            Order cart = new Order(id, "ORD-1", OrderStatus.CART, "Laptop", "desc");
+
+            when(orders.find(id)).thenReturn(Optional.of(cart));
+            doThrow(new DownstreamUnavailable("timeout")).when(budgetClient).checkBudget("ORD-1");
+
+            assertThrows(DownstreamUnavailable.class, () -> service.pay(id, "manager"));
+
+            verify(orders, never()).updateStatus(any(), any()); // Статус не изменился
+        }
+
+        @Test
+        void payFailsWith422WhenBudgetRejected() {
+            UUID id = UUID.randomUUID();
+            Order cart = new Order(id, "ORD-1", OrderStatus.CART, "Laptop", "desc");
+
+            when(orders.find(id)).thenReturn(Optional.of(cart));
+            doThrow(new DownstreamRejected("400")).when(budgetClient).checkBudget("ORD-1");
+
+            assertThrows(DownstreamRejected.class, () -> service.pay(id, "manager"));
+
             verify(orders, never()).updateStatus(any(), any());
         }
     }
