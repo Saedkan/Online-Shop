@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.handler.ApiError;
+import org.example.handler.CorrelationIds;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,9 +26,11 @@ public class ApiAccessDeniedHandler implements AccessDeniedHandler {
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {
+        String correlationId = CorrelationIds.current();
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setHeader(CorrelationIds.HEADER, correlationId);
         objectMapper.writeValue(response.getOutputStream(),
-                new ApiError("FORBIDDEN", "not allowed for your role", CorrelationIds.resolve(request)));
+                new ApiError("FORBIDDEN", "not allowed for your role", correlationId));
     }
 }

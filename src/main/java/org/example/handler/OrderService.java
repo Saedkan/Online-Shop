@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.UUID;
 
@@ -32,11 +34,38 @@ public class OrderService {
     }
 
     @Transactional
-    public Order register(UUID id, String businessKey, String title) {
+    public Order register(UUID id, String businessKey, String title, String description) {
         String key = new OrderId(businessKey).value();
-        orders.insert(id, key, OrderStatus.CART, title);
-        notifier.registered(key);
-        return new Order(id, key, OrderStatus.CART, title);
+        orders.insert(id, key, OrderStatus.CART, title, description);
+        notifyAfterCommit(key);
+        return new Order(id, key, OrderStatus.CART, title, description);
+    }
+
+    /**
+     * Notification is a side effect. The row is already stored (or about to commit).
+     * A timeout or a rejection is logged and does not change CART or the 201.
+     * A duplicate key throws before this runs, so the same registration is not sent twice.
+     */
+    private void notifyAfterCommit(String businessKey) {
+        Runnable notify = () -> {
+            try {
+                notifier.registered(businessKey);
+            } catch (DownstreamUnavailable ex) {
+                log.info("correlationId={} downstream unavailable", CorrelationIds.current());
+            } catch (DownstreamRejected ex) {
+                log.info("correlationId={} notifier failed", CorrelationIds.current());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    notify.run();
+                }
+            });
+        } else {
+            notify.run();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -45,10 +74,10 @@ public class OrderService {
     }
 
     @Transactional
-    public Order update(UUID id, String title) {
+    public Order update(UUID id, String title, String description) {
         Order current = orders.find(id).orElseThrow(() -> new OrderNotFound(id));
         requireCart(current, "updated");
-        return orders.updateTitle(id, title);
+        return orders.updateDetails(id, title, description);
     }
 
     @Transactional
@@ -71,14 +100,15 @@ public class OrderService {
         orders.updateStatus(id, OrderStatus.PAID);
 
         // 3. Логируем действие для аудита
-        log.info("order {} paid by {}", order.businessKey(), actor);
+        log.info("order {} paid", order.id());
 
         // 4. Возвращаем обновлённый Order (собираем вручную)
         return new Order(
                 order.id(),
                 order.businessKey(),
                 OrderStatus.PAID,
-                order.title()
+                order.title(),
+                order.description()
         );
     }
 
@@ -94,7 +124,7 @@ public class OrderService {
     @Transactional
     public void insertTwice(String businessKey) {
         String key = new OrderId(businessKey).value();
-        orders.insert(UUID.randomUUID(), key, OrderStatus.CART, "First attempt");
-        orders.insert(UUID.randomUUID(), key, OrderStatus.CART, "Second attempt");
+        orders.insert(UUID.randomUUID(), key, OrderStatus.CART, "First attempt", "First note");
+        orders.insert(UUID.randomUUID(), key, OrderStatus.CART, "Second attempt", "Second note");
     }
 }

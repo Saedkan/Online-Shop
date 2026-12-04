@@ -16,6 +16,7 @@ spring:
     locations: classpath:db/migration
 
 server:
+  port: ${PORT:8080}
   error:
     # Boot's default error payload must not leak anything.
     include-stacktrace: never
@@ -39,6 +40,10 @@ management:
 info:
   app:
     name: Online Shop
+
+logging:
+  pattern:
+    level: "%5p correlationId=%X{correlationId:-}"
 
 app:
   jwt:

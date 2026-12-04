@@ -33,6 +33,9 @@ public class OrderEntity {
     @Column(nullable = false)
     private String title;
 
+    @Column(nullable = false)
+    private String description;
+
     // Filled by the database default now(); read-only for Hibernate.
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -41,11 +44,12 @@ public class OrderEntity {
         // required by JPA
     }
 
-    public OrderEntity(UUID id, String businessKey, OrderStatus status, String title) {
+    public OrderEntity(UUID id, String businessKey, OrderStatus status, String title, String description) {
         this.id = id;
         this.businessKey = businessKey;
         this.status = status;
         this.title = title;
+        this.description = description;
     }
 
     public UUID getId() {
@@ -70,6 +74,14 @@ public class OrderEntity {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Instant getCreatedAt() {

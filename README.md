@@ -44,6 +44,16 @@ Roles: **CLERK** (junior) and **MANAGER** (senior). Locked action: **`pay`** (`C
 - CLERK on `pay` → **403** `FORBIDDEN` (`not allowed for your role`); the row does not change; the service is not called.
 - MANAGER on `pay` (policy allows) → success; status becomes `PAID`. Actor is `Authentication.getName()`.
 
+## Downstream
+
+`POST {app.downstream.base-url}/notifications` runs after `POST /api/v1/orders` has committed. It is a side effect, not a check that must succeed. `pay` does not call downstream.
+
+A timeout, a refused connection, HTTP 429, or any 5xx does not undo the order. The row stays `CART` and the client still receives **201**. HTTP 400 and other 4xx are caught the same way: the row stays `CART` and the response stays **201**. `503` and `422` are not this operation.
+
+The failure is one log line, `correlationId=<id> downstream unavailable` or `correlationId=<id> notifier failed`. That line has no title, password, or token. A second create with the same business key is **409** and does not call downstream again. There is no read to retry.
+
+`RestClient` is built from `DownstreamProperties`. Connect timeout and read timeout are both `app.downstream.timeout`. `application-dev.yaml` is `timeout: 2s`. The 200ms value exists only in `DownstreamClientsTest`.
+
 ## Technologies
 
 - Java 21
@@ -92,14 +102,9 @@ The project separates business rules, application logic, persistence, HTTP, secu
 - Claim `roles` carries role names **without** the `ROLE_` prefix
 - Secret: `app.jwt.secret` in profile yaml (≥ 32 characters). Prod: `${CSS_JWT_SECRET}` (no default). No secret literal in `src/main/java`.
 
-### Dev users (`@Profile("dev")`)
+### Accounts
 
-| Username | Role | Password |
-|---|---|---|
-| `clerk` | CLERK | `clerk-dev` |
-| `manager` | MANAGER | `manager-dev` |
-
-Passwords are encoded with `PasswordEncoderFactories.createDelegatingPasswordEncoder()` (BCrypt). No `{noop}`. No user table.
+Users live in `app_user` and `app_user_role`. Passwords are BCrypt hashes. The source and the page do not contain a username or a password. `POST /api/v1/auth/register` stores a `CLERK` or a `MANAGER`. The form is on `http://localhost:8080/`.
 
 ## Database and Persistence
 
@@ -143,8 +148,9 @@ A duplicate business key becomes domain `DuplicateOrder` (`SQLState 23505`).
 | Unit + Mockito | `OrderServiceTest` | Service with mocked ports |
 | Unit | `TokenServiceTest` | Issue JWT then decode (subject, roles, exp) |
 | Web slice | `OrderControllerWebTest` | Lab 4 201/400/404/409 with a token |
-| Web slice | `SecurityWebTest` | 401, 403, MANAGER pay, `/api/me`, health open |
-| Config | `DownstreamPropertiesTest` | `app.downstream` bound from `dev` yaml |
+| Web slice | `SecurityWebTest` | 401, 403, MANAGER pay, `/api/me`, health open, one correlation id |
+| Config | `DownstreamPropertiesTest` | `app.downstream` bound from `dev` yaml, timeout still 2s |
+| Socket | `DownstreamClientsTest` | 1s sleep / 200ms client, one 503, one 400, correlation header |
 | Slice | `OrderJpaRepositorySliceTest` | `@DataJpaTest` |
 | Integration | `OrderDatabaseTest` | Full context + PostgreSQL; duplicate keeps count `1` |
 
@@ -160,11 +166,31 @@ docker compose up -d
 mvn spring-boot:run
 ```
 
-Open `http://localhost:8080/` for the auth page. Log in as `clerk` / `clerk-dev` or `manager` / `manager-dev`.
+Open `http://localhost:8080/`, create an account, then sign in. A `MANAGER` account is required for Pay.
+
+### Image
+
+PostgreSQL stays on the host. `localhost` inside the container is not that database.
+
+```text
+docker build -t online-shop:local .
+docker run --rm -p 8080:8080 ^
+  -e SPRING_PROFILES_ACTIVE=prod ^
+  -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/css ^
+  -e CSS_DB_USER=css ^
+  -e CSS_DB_PASSWORD=css ^
+  -e CSS_JWT_SECRET=<32+ characters, not stored in this file> ^
+  -e CSS_DOWNSTREAM_URL=http://host.docker.internal:9090 ^
+  online-shop:local
+```
+
+`GET http://localhost:8080/actuator/health` is `200` `{"status":"UP"}`. `GET /actuator/env`, `/actuator/metrics`, and `/actuator/heapdump` are `404`.
+
+GitHub Actions runs `mvn -B -ntp verify` against Postgres 16. There is no deploy job and no public host. Workflow: https://github.com/Saedkan/Online-Shop/actions/workflows/ci.yml
 
 ## Lab Scope
 
 - Labs 1–3: domain, Spring, PostgreSQL/JPA/Flyway, transactions
 - Lab 4: REST contract, springdoc, profiles, actuator, web slice tests
 - Lab 5: Spring Security, JWT login, locked `pay`, auth page
-- Lab 6: Docker image / real outbound call (not in this lab)
+- Lab 6: downstream notification after commit, correlation id, Dockerfile, Actions verify. Frozen after local health is 200.

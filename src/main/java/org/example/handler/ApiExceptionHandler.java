@@ -2,7 +2,6 @@ package org.example.handler;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.example.domain.DuplicateOrder;
-import org.example.domain.InvalidTransition;
 import org.example.domain.OrderNotFound;
 import org.example.domain.UsernameAlreadyExists;
 import org.slf4j.Logger;
@@ -10,12 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
-import org.springframework.web.ErrorResponse;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -72,6 +67,11 @@ public class ApiExceptionHandler {
         return build(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<ApiError> conflict(IllegalStateException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage(), request);
+    }
+
     private static String describe(ObjectError error) {
         if (error instanceof FieldError fieldError) {
             return fieldError.getField() + " " + fieldError.getDefaultMessage();
@@ -86,22 +86,8 @@ public class ApiExceptionHandler {
             String message,
             HttpServletRequest request
     ) {
-        String correlationId = request.getHeader("X-Correlation-Id");
-
-        if (correlationId == null || correlationId.isBlank()) {
-            correlationId = UUID.randomUUID().toString();
-        }
-
-        // Не позволяем слишком длинному значению попасть в ответ.
-        if (correlationId.length() > 128) {
-            correlationId = correlationId.substring(0, 128);
-        }
-
-        ApiError error = new ApiError(
-                code,
-                message,
-                correlationId
-        );
+        String correlationId = CorrelationIds.current();
+        ApiError error = new ApiError(code, message, correlationId);
 
         return ResponseEntity
                 .status(status)

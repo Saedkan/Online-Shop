@@ -31,16 +31,18 @@ public class UserRegistrationService {
             throw new UsernameAlreadyExists(request.username());
         }
 
+        String role = request.role() == null || request.role().isBlank() ? DEFAULT_ROLE : request.role();
+
         UserEntity user = new UserEntity(
                 UUID.randomUUID(),
                 request.username(),
                 encoder.encode(request.password()),
                 true,
-                Set.of(DEFAULT_ROLE)
+                Set.of(role)
         );
 
         users.save(user);
 
-        return new RegisterResponse(user.getId(), user.getUsername(), DEFAULT_ROLE);
+        return new RegisterResponse(user.getId(), user.getUsername(), role);
     }
 }
