@@ -1,14 +1,26 @@
 package org.example.persistence;
 
+import org.example.domain.OrderStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Spring Data JPA repository: Spring generates the implementation. */
 public interface OrderJpaRepository extends JpaRepository<OrderEntity, UUID> {
 
-    Optional<OrderEntity> findByBusinessKey(String businessKey);
+    @EntityGraph(attributePaths = "items")
+    Optional<OrderEntity> findWithItemsById(UUID id);
 
-    int countByBusinessKey(String businessKey);
+    @EntityGraph(attributePaths = "items")
+    Optional<OrderEntity> findFirstByOwnerUsernameAndStatus(String ownerUsername, OrderStatus status);
+
+    @EntityGraph(attributePaths = "items")
+    List<OrderEntity> findAllByOwnerUsernameOrderByUpdatedAtDesc(String ownerUsername);
+
+    @EntityGraph(attributePaths = "items")
+    List<OrderEntity> findAllByOrderByUpdatedAtDesc();
+
+    boolean existsByBusinessKey(String businessKey);
 }

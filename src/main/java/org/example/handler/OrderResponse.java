@@ -1,14 +1,43 @@
 package org.example.handler;
 
 import org.example.domain.Order;
+import org.example.domain.OrderItem;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
-/** What the caller sees. Not the JPA entity: the table shape stays private. */
-public record OrderResponse(UUID id, String businessKey, String status, String title, String description) {
-
+public record OrderResponse(
+        UUID id,
+        String businessKey,
+        String ownerUsername,
+        String status,
+        String title,
+        String description,
+        String deliveryAddress,
+        List<OrderItem> items,
+        BigDecimal totalAmount,
+        String shippedBy,
+        String deliveredBy,
+        Instant createdAt,
+        Instant updatedAt
+) {
     static OrderResponse from(Order order) {
         return new OrderResponse(
-                order.id(), order.businessKey(), order.status().name(), order.title(), order.description());
+                order.id(),
+                order.businessKey(),
+                order.ownerUsername(),
+                order.status().name(),
+                order.title(),
+                order.description(),
+                order.deliveryAddress(),
+                order.items(),
+                order.totalAmount(),
+                order.shippedBy(),
+                order.deliveredBy(),
+                order.createdAt(),
+                order.updatedAt()
+        );
     }
 }

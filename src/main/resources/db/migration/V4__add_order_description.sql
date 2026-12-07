@@ -1,2 +1,2 @@
 ALTER TABLE shop_order
-    ADD COLUMN description TEXT NOT NULL DEFAULT '';
+    ADD COLUMN IF NOT EXISTS description VARCHAR(500) NOT NULL DEFAULT '';

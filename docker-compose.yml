@@ -1,4 +1,3 @@
-# Only PostgreSQL. The application itself is NOT in Docker (that is a later lab).
 services:
   postgres:
     image: postgres:16
@@ -8,3 +7,30 @@ services:
       POSTGRES_PASSWORD: css
     ports:
       - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U css -d css"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CSS_DB_URL: jdbc:postgresql://postgres:5432/css
+      CSS_DB_USER: css
+      CSS_DB_PASSWORD: css
+      CSS_JWT_SECRET: ${CSS_JWT_SECRET:-online-shop-docker-secret-change-me-0123456789}
+      CSS_DOWNSTREAM_URL: ${CSS_DOWNSTREAM_URL:-}
+      DEV_CLERK_PASSWORD: ${DEV_CLERK_PASSWORD:-}
+      DEV_MANAGER_PASSWORD: ${DEV_MANAGER_PASSWORD:-}
+
+volumes:
+  pgdata:

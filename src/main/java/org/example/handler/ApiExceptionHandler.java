@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -16,16 +17,16 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.UUID;
 
-/**
- * The one place that knows 400, 401 (login), 403 (method security), 404, 409, 415 and 500 for
- * exceptions thrown inside a controller. Domain exceptions stay plain Java; this class turns
- * them into the error record. (401 and 403 from the filter chain are written by ApiSecurityErrors.)
- */
 @RestControllerAdvice
 public class ApiExceptionHandler {
     public static final String CORRELATION_HEADER = "X-Correlation-Id";
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ApiError> unauthorized(AuthenticationException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "invalid credentials", request);
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiError> validation(MethodArgumentNotValidException ex, HttpServletRequest request) {
@@ -50,18 +51,23 @@ public class ApiExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION", "body must be JSON", request);
     }
 
-    @ExceptionHandler(OrderNotFound.class)
-    ResponseEntity<ApiError> notFound(OrderNotFound ex, HttpServletRequest request) {
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ApiError> illegalArg(IllegalArgumentException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ForbiddenAction.class)
+    ResponseEntity<ApiError> forbiddenAction(ForbiddenAction ex, HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, "FORBIDDEN", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({OrderNotFound.class, ProductNotFound.class})
+    ResponseEntity<ApiError> notFound(RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DuplicateOrder.class)
-    ResponseEntity<ApiError> duplicate(DuplicateOrder ex, HttpServletRequest request) {
-        return build(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(UsernameAlreadyExists.class)
-    ResponseEntity<ApiError> usernameTaken(UsernameAlreadyExists ex, HttpServletRequest request) {
+    @ExceptionHandler({DuplicateOrder.class, DuplicateSku.class, UsernameAlreadyExists.class})
+    ResponseEntity<ApiError> duplicate(RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request);
     }
 
@@ -86,22 +92,14 @@ public class ApiExceptionHandler {
         if (error instanceof FieldError fieldError) {
             return fieldError.getField() + " " + fieldError.getDefaultMessage();
         }
-
         return error.getDefaultMessage();
     }
 
-    private ResponseEntity<ApiError> build(
-            HttpStatus status,
-            String code,
-            String message,
-            HttpServletRequest request
-    ) {
+    private ResponseEntity<ApiError> build(HttpStatus status, String code, String message, HttpServletRequest request) {
         String correlationId = CorrelationIds.current();
-        ApiError error = new ApiError(code, message, correlationId);
-
         return ResponseEntity
                 .status(status)
-                .header("X-Correlation-Id", correlationId)
-                .body(error);
+                .header(CORRELATION_HEADER, correlationId)
+                .body(new ApiError(code, message, correlationId));
     }
 }

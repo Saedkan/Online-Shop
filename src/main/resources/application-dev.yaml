@@ -1,19 +1,5 @@
-# The laptop: PostgreSQL from docker-compose.yml. These are the classroom defaults.
-# Never commit a cloud password or a real secret here.
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/css
-    username: css
-    password: css
-
-app:
-  downstream:
-    base-url: http://localhost:9090
-    timeout: 2s
-  jwt:
-    # Classroom value, 32 characters or more. HS256 needs at least 256 bits.
-    secret: online-shop-dev-secret-change-me-0123456789
-
-logging:
-  pattern:
-    level: "%5p correlationId=%X{correlationId:-}"
+    url: ${CSS_DB_URL:jdbc:postgresql://localhost:5432/css}
+    username: ${CSS_DB_USER:css}
+    password: ${CSS_DB_PASSWORD:css}

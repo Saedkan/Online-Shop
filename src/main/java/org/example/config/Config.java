@@ -8,10 +8,10 @@ import org.example.outbound.BudgetClient;
 import org.example.outbound.DownstreamClients;
 import org.example.outbound.DownstreamProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.web.client.RestClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.web.client.RestClient;
 
 import java.util.List;
 
@@ -29,7 +29,6 @@ public class Config {
         return new ForbiddenRule();
     }
 
-    // @Primary: three beans implement Rule, the service must get the chain.
     @Bean
     public RestClient downstreamRestClient(RestClient.Builder builder, DownstreamProperties props) {
         return DownstreamClients.downstream(builder, props);
@@ -38,13 +37,12 @@ public class Config {
     @Bean
     @Primary
     public Rule rule(TransitionRule transitionRule, ForbiddenRule forbiddenRule) {
-        return new RuleChain(
-                List.of(transitionRule, forbiddenRule)
-        );
+        return new RuleChain(List.of(transitionRule, forbiddenRule));
     }
 
     @Bean
     public BudgetClient budgetClient(RestClient.Builder builder, DownstreamProperties props) {
-        return new BudgetClient(DownstreamClients.downstream(builder, props));
+        boolean hasDownstream = props.baseUrl() != null && !props.baseUrl().isBlank();
+        return new BudgetClient(DownstreamClients.downstream(builder, props), hasDownstream);
     }
 }

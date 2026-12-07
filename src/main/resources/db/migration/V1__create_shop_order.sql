@@ -1,18 +1,7 @@
-CREATE TABLE shop_order (
+CREATE TABLE IF NOT EXISTS shop_order (
     id UUID PRIMARY KEY,
-    business_key TEXT NOT NULL UNIQUE,
-    status TEXT NOT NULL,
-    title TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-    CONSTRAINT shop_order_status_known
-        CHECK (
-            status IN (
-                'CART',
-                'PAID',
-                'SHIPPED',
-                'DELIVERED',
-                'RETURNED'
-            )
-        )
+    business_key VARCHAR(64) NOT NULL UNIQUE,
+    status VARCHAR(32) NOT NULL CHECK (status IN ('CART', 'PAID', 'RETURNED')),
+    title VARCHAR(120) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

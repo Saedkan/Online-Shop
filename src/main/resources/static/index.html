@@ -3,123 +3,496 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Online Shop — Auth</title>
+  <title>Online Shop — Marketplace &amp; Order Desk</title>
+  <meta name="description" content="Light editorial hardware marketplace with catalog-to-delivery order lifecycle management.">
+  <meta property="og:title" content="Online Shop">
+  <meta property="og:description" content="Light editorial hardware marketplace with catalog-to-delivery order lifecycle management.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/auth.css">
 </head>
 <body>
-  <div class="atmosphere" aria-hidden="true"></div>
-  <main class="shell">
-    <header class="brand-block">
-      <p class="eyebrow">CSS-3008</p>
-      <h1 class="brand">Online Shop</h1>
-      <p class="lede">Order lifecycle auth desk. Roles gate who may <strong>pay</strong> a cart. Accounts are stored in the database.</p>
-      <ul class="roles" aria-label="Roles">
-        <li><span class="role-name">CLERK</span> — create, read, update, delete (CART only)</li>
-        <li><span class="role-name">MANAGER</span> — same CRUD + pay (CART → PAID)</li>
-      </ul>
-    </header>
-
-    <section id="login-panel" class="panel">
-      <h2>Sign in</h2>
-      <form id="login-form" autocomplete="on">
-        <label>
-          Username
-          <input id="username" name="username" type="text" required autocomplete="username">
-        </label>
-        <label>
-          Password
-          <input id="password" name="password" type="password" required autocomplete="current-password">
-        </label>
-        <button type="submit">Log in</button>
-        <button type="button" id="btn-show-register" class="ghost">Create account</button>
-      </form>
-    </section>
-
-    <section id="register-panel" class="panel hidden">
-      <h2>Create account</h2>
-      <form id="register-form" autocomplete="on">
-        <label>
-          Username
-          <input id="reg-username" name="username" type="text" required minlength="3" maxlength="64"
-                 pattern="[A-Za-z0-9._\-]+" autocomplete="username">
-        </label>
-        <label>
-          Password
-          <input id="reg-password" name="password" type="password" required minlength="8" maxlength="128"
-                 autocomplete="new-password">
-        </label>
-        <label>
-          Role
-          <select id="reg-role" name="role">
-            <option value="CLERK">CLERK</option>
-            <option value="MANAGER">MANAGER</option>
-          </select>
-        </label>
-        <button type="submit">Create account</button>
-        <button type="button" id="btn-show-login" class="ghost">Back to sign in</button>
-      </form>
-    </section>
-
-    <section id="session-panel" class="panel hidden">
-      <div class="session-bar">
-        <p id="session-summary" class="session-summary"></p>
-        <button type="button" id="btn-logout" class="ghost">Log out</button>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#home" id="nav-brand" class="brand-wordmark">Online Shop</a>
+      <nav class="topnav" aria-label="Primary">
+        <button type="button" class="nav-link active" data-route="home">Home</button>
+        <button type="button" class="nav-link" data-route="panel">Panel</button>
+        <button type="button" class="nav-link" data-route="profile">Profile</button>
+        <button type="button" class="nav-link hidden" id="nav-admin" data-route="admin">Admin Panel</button>
+      </nav>
+      <div class="topbar-cta">
+        <button type="button" id="btn-topbar-cta" class="btn-primary">Sign In</button>
       </div>
-      <div class="desk">
-        <div>
-          <h2>Orders</h2>
-          <form id="create-form">
-            <label>
-              Order number
-              <input id="new-key" name="businessKey" type="text" required maxlength="64" placeholder="ORD-1001">
-            </label>
-            <label>
-              Title
-              <input id="new-title" name="title" type="text" required maxlength="120" placeholder="Laptop">
-            </label>
-            <label>
-              Description
-              <textarea id="new-description" name="description" required maxlength="500" rows="3" placeholder="What this order is for"></textarea>
-            </label>
-            <button type="submit">Create order</button>
-          </form>
-          <p id="empty-orders" class="hint hidden">No orders in this browser yet.</p>
-          <ul id="order-list" class="order-list"></ul>
+    </div>
+  </header>
+
+  <div id="toast-banner" class="toast hidden" role="status" aria-live="polite">
+    <span id="toast-text"></span>
+    <button type="button" id="btn-toast-close" class="toast-close" aria-label="Dismiss message">Close</button>
+  </div>
+
+  <main class="page-shell">
+    <!-- HOME: MARKETPLACE CATALOG -->
+    <section id="view-home" class="view-section">
+      <section class="hero-split">
+        <div class="hero-copy">
+          <p class="eyebrow-text">Direct Workspace Hardware</p>
+          <h1 class="hero-title">Precision tools for your desk, tracked from catalog to delivery.</h1>
+          <p class="hero-lede">Browse curated hardware, add items to your cart, complete payment, and follow every fulfillment step through clerk verification and manager delivery.</p>
+          <div class="hero-actions">
+            <a href="#catalog-grid-section" class="btn-primary">Browse Catalog</a>
+            <button type="button" id="btn-hero-panel" class="btn-secondary">Open Order Panel</button>
+          </div>
+          <div class="lifecycle-strip" aria-label="Order lifecycle stages">
+            <span>Catalog</span>
+            <span aria-hidden="true">/</span>
+            <span>Cart</span>
+            <span aria-hidden="true">/</span>
+            <span>Paid</span>
+            <span aria-hidden="true">/</span>
+            <span>Shipped</span>
+            <span aria-hidden="true">/</span>
+            <span>Delivered</span>
+          </div>
         </div>
-        <div id="order-detail">
-          <h2>Selected order</h2>
-          <p id="detail-empty" class="hint">Choose an order from the list.</p>
+        <div class="hero-media">
+          <img
+            src="/src/assets/images/hero_workspace_showcase_1796650012729.jpg"
+            alt="Minimalist sunlit workspace with silver laptop, mechanical keyboard, and ceramic mug on travertine stone"
+            referrerpolicy="no-referrer"
+            class="hero-img"
+            onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+          >
+          <div class="media-fallback hidden" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3" y="4" width="18" height="12" rx="1"></rect>
+              <path d="M2 20h20"></path>
+            </svg>
+            <span>Workspace Collection</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="catalog-grid-section" class="catalog-section">
+        <div class="section-toolbar">
+          <div>
+            <h2 class="section-title">Marketplace Catalog</h2>
+            <p class="section-sub" id="catalog-count-label">Showing all available hardware</p>
+          </div>
+          <div class="toolbar-controls">
+            <div class="segmented" id="category-tabs" role="tablist" aria-label="Filter by category"></div>
+            <input id="catalog-search" type="search" class="search-input" placeholder="Search products or SKU" aria-label="Search catalog">
+            <button type="button" id="btn-toggle-add-product" class="btn-secondary hidden">Add Product</button>
+          </div>
+        </div>
+
+        <form id="home-add-product-form" class="inline-drawer-form hidden">
+          <div class="form-header">
+            <h3 id="home-prod-form-title">Add New Catalog Product</h3>
+            <button type="button" id="btn-cancel-add-product" class="btn-ghost">Cancel</button>
+          </div>
+          <div class="form-grid-3">
+            <label>
+              SKU
+              <input id="home-prod-sku" type="text" required maxlength="32" placeholder="HW-MON-27">
+            </label>
+            <label>
+              Product Name
+              <input id="home-prod-name" type="text" required maxlength="100" placeholder="Studio 27 Display">
+            </label>
+            <label>
+              Category
+              <input id="home-prod-category" type="text" required maxlength="48" placeholder="Computing">
+            </label>
+          </div>
+          <div class="form-grid-2">
+            <label>
+              Price (USD)
+              <input id="home-prod-price" type="number" step="0.01" min="0.01" required placeholder="599.00">
+            </label>
+            <label>
+              Image URL or Asset Path (optional)
+              <input id="home-prod-image" type="text" placeholder="https://example.com/product.jpg">
+            </label>
+          </div>
+          <label>
+            Description
+            <textarea id="home-prod-desc" rows="2" required maxlength="500" placeholder="Concise product specifications and materials"></textarea>
+          </label>
+          <div class="form-actions-between">
+            <label class="checkbox-row">
+              <input id="home-prod-instock" type="checkbox" checked>
+              <span>In stock and available for purchase</span>
+            </label>
+            <button type="submit" id="home-prod-submit" class="btn-primary">Publish to Catalog</button>
+          </div>
+        </form>
+
+        <div id="catalog-empty" class="empty-box hidden">
+          <p>No catalog products match your current filter.</p>
+          <button type="button" id="btn-reset-catalog-filter" class="btn-secondary">Reset Filter</button>
+        </div>
+
+        <div id="catalog-grid" class="product-grid"></div>
+      </section>
+    </section>
+
+    <!-- PANEL: ROLE-BASED ORDER WORKBENCH -->
+    <section id="view-panel" class="view-section hidden">
+      <div class="section-toolbar">
+        <div>
+          <h1 class="page-title">Order Panel</h1>
+          <p id="panel-role-subtitle" class="section-sub">Sign in to view and manage orders.</p>
+        </div>
+        <div class="toolbar-controls">
+          <div class="segmented" id="order-status-tabs" role="tablist" aria-label="Filter orders by status">
+            <button type="button" class="seg-btn active" data-status="ALL">All</button>
+            <button type="button" class="seg-btn" data-status="CART">Cart</button>
+            <button type="button" class="seg-btn" data-status="PAID">Paid</button>
+            <button type="button" class="seg-btn" data-status="SHIPPED">Shipped</button>
+            <button type="button" class="seg-btn" data-status="DELIVERED">Delivered</button>
+          </div>
+          <input id="order-search" type="search" class="search-input" placeholder="Search order ID or title" aria-label="Search orders">
+        </div>
+      </div>
+
+      <div id="panel-guest-notice" class="empty-box hidden">
+        <p>Sign in as a Customer, Clerk, or Manager to open the Order Panel.</p>
+        <button type="button" id="btn-panel-signin" class="btn-primary">Go to Sign In</button>
+      </div>
+
+      <div id="panel-workspace" class="workbench hidden">
+        <div class="workbench-list-pane">
+          <div id="orders-empty" class="empty-box hidden">
+            <p id="orders-empty-text">No orders found in this view.</p>
+            <button type="button" id="btn-orders-go-catalog" class="btn-secondary">Browse Catalog</button>
+          </div>
+          <div id="order-list" class="order-rows"></div>
+        </div>
+
+        <div class="workbench-detail-pane">
+          <div id="detail-empty" class="detail-placeholder">
+            <p>Select an order from the list to inspect line items and available lifecycle transitions.</p>
+          </div>
+
           <div id="detail-body" class="hidden">
-            <p id="detail-meta" class="detail-meta"></p>
-            <form id="edit-form">
-              <label>
-                Title
-                <input id="edit-title" name="title" type="text" required maxlength="120">
-              </label>
-              <label>
-                Description
-                <textarea id="edit-description" name="description" required maxlength="500" rows="4"></textarea>
-              </label>
-              <button type="submit" id="btn-save">Save changes</button>
-            </form>
-            <div class="actions">
-              <button type="button" id="btn-delete">Delete</button>
-              <button type="button" id="btn-pay" class="accent">Pay</button>
+            <div class="detail-head">
+              <div>
+                <p id="detail-key" class="mono-id"></p>
+                <h2 id="detail-title" class="detail-heading"></h2>
+              </div>
+              <span id="detail-status-label" class="status-label"></span>
             </div>
-            <p id="role-hint" class="hint"></p>
+
+            <div class="stepper" id="detail-stepper" aria-label="Lifecycle progress"></div>
+
+            <dl class="meta-dl">
+              <div>
+                <dt>Customer</dt>
+                <dd id="detail-owner"></dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd id="detail-total" class="tabular-num"></dd>
+              </div>
+              <div>
+                <dt>Shipped By</dt>
+                <dd id="detail-shipped-by">—</dd>
+              </div>
+              <div>
+                <dt>Delivered By</dt>
+                <dd id="detail-delivered-by">—</dd>
+              </div>
+              <div class="dl-full">
+                <dt>Delivery Address</dt>
+                <dd id="detail-address">—</dd>
+              </div>
+            </dl>
+
+            <div class="detail-items-block">
+              <h3>Items</h3>
+              <ul id="detail-items-list" class="line-items"></ul>
+            </div>
+
+            <form id="edit-order-form" class="detail-edit-form">
+              <label>
+                Order Title
+                <input id="edit-title" type="text" required maxlength="120">
+              </label>
+              <label>
+                Delivery Address (required to pay)
+                <textarea id="edit-address" rows="2" maxlength="300" placeholder="Street, apartment, city, postal code"></textarea>
+              </label>
+              <label>
+                Order Note / Description
+                <textarea id="edit-description" rows="2" required maxlength="500"></textarea>
+              </label>
+              <div class="detail-actions">
+                <button type="submit" id="btn-save-order" class="btn-secondary">Save Changes</button>
+                <button type="button" id="btn-delete-order" class="btn-danger-outline">Delete Cart</button>
+              </div>
+            </form>
+
+            <div class="transition-box">
+              <p id="role-action-hint" class="hint-text"></p>
+              <div class="transition-buttons">
+                <button type="button" id="btn-pay-order" class="btn-primary hidden">Pay Order</button>
+                <button type="button" id="btn-ship-order" class="btn-primary hidden">Confirm &amp; Ship</button>
+                <button type="button" id="btn-deliver-order" class="btn-primary hidden">Mark Delivered</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="result-panel" class="panel result hidden" aria-live="polite">
-      <h2>Result</h2>
-      <pre id="result-body"></pre>
+    <!-- PROFILE: AUTHENTICATION & USER ACCOUNT -->
+    <section id="view-profile" class="view-section hidden">
+      <div id="auth-guest-layout" class="auth-layout">
+        <div class="auth-card">
+          <h1 class="page-title">Sign In</h1>
+          <p class="section-sub">Access your customer cart, clerk fulfillment queue, or manager console.</p>
+          <form id="login-form" autocomplete="on" class="stack-form">
+            <label>
+              Username
+              <input id="login-username" type="text" required autocomplete="username">
+            </label>
+            <label>
+              Password
+              <input id="login-password" type="password" required autocomplete="current-password">
+            </label>
+            <button type="submit" class="btn-primary">Sign In</button>
+          </form>
+        </div>
+
+        <div class="auth-card">
+          <h2 class="section-title">Create Customer Account</h2>
+          <p class="section-sub">Public registration creates a Customer (USER) account. Clerk and Manager accounts are added by a Manager in the Admin Panel.</p>
+          <form id="register-form" autocomplete="on" class="stack-form">
+            <label>
+              Username
+              <input id="reg-username" type="text" required minlength="3" maxlength="64" pattern="[A-Za-z0-9._\-]+" autocomplete="username">
+            </label>
+            <label>
+              Password
+              <input id="reg-password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+            </label>
+            <button type="submit" class="btn-secondary">Create USER Account</button>
+          </form>
+        </div>
+
+        <div id="bootstrap-manager-card" class="auth-card hidden">
+          <h2 class="section-title">Initial Manager Setup</h2>
+          <p class="section-sub">No Manager exists yet. Claim the first Manager account to unlock the Admin Panel and add Clerks or Managers.</p>
+          <form id="bootstrap-form" class="stack-form">
+            <label>
+              Manager Username
+              <input id="boot-username" type="text" required minlength="3" maxlength="64" pattern="[A-Za-z0-9._\-]+" placeholder="manager">
+            </label>
+            <label>
+              Manager Password
+              <input id="boot-password" type="password" required minlength="8" maxlength="128">
+            </label>
+            <button type="submit" class="btn-primary">Claim Initial Manager</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="profile-signed-in" class="profile-layout hidden">
+        <div class="profile-card">
+          <div class="profile-header">
+            <div>
+              <p class="eyebrow-text">Active Session</p>
+              <h1 id="profile-username" class="page-title"></h1>
+            </div>
+            <button type="button" id="btn-logout" class="btn-secondary">Log Out</button>
+          </div>
+          <dl class="profile-stats">
+            <div>
+              <dt>Assigned Role</dt>
+              <dd id="profile-role"></dd>
+            </div>
+            <div>
+              <dt>Permissions</dt>
+              <dd id="profile-permissions"></dd>
+            </div>
+            <div>
+              <dt>Visible Orders</dt>
+              <dd id="profile-order-count" class="tabular-num">0</dd>
+            </div>
+            <div>
+              <dt>Session Lifetime</dt>
+              <dd id="profile-ttl" class="tabular-num">900s</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL: MANAGER ONLY -->
+    <section id="view-admin" class="view-section hidden">
+      <div class="section-toolbar">
+        <div>
+          <h1 class="page-title">Admin Panel</h1>
+          <p class="section-sub">Provision Clerk and Manager accounts and publish new catalog hardware.</p>
+        </div>
+      </div>
+
+      <div class="admin-grid">
+        <div class="admin-column">
+          <div class="surface-card">
+            <h2 class="section-title">Create Staff Account</h2>
+            <p class="section-sub">Add a new Clerk (PAID → SHIPPED) or Manager (SHIPPED → DELIVERED + Admin).</p>
+            <form id="admin-user-form" class="stack-form">
+              <label>
+                Username
+                <input id="staff-username" type="text" required minlength="3" maxlength="64" pattern="[A-Za-z0-9._\-]+" placeholder="clerk.alex">
+              </label>
+              <label>
+                Password
+                <input id="staff-password" type="password" required minlength="8" maxlength="128">
+              </label>
+              <label>
+                Staff Role
+                <select id="staff-role">
+                  <option value="CLERK">CLERK</option>
+                  <option value="MANAGER">MANAGER</option>
+                </select>
+              </label>
+              <button type="submit" class="btn-primary">Create Staff Account</button>
+            </form>
+          </div>
+
+          <div class="surface-card">
+            <div class="form-header">
+              <h2 id="admin-prod-form-title" class="section-title">Add Catalog Product</h2>
+              <button type="button" id="btn-admin-cancel-edit" class="btn-ghost hidden">Cancel Edit</button>
+            </div>
+            <form id="admin-product-form" class="stack-form">
+              <div class="form-grid-2">
+                <label>
+                  SKU
+                  <input id="admin-prod-sku" type="text" required maxlength="32" placeholder="HW-STD-01">
+                </label>
+                <label>
+                  Category
+                  <input id="admin-prod-category" type="text" required maxlength="48" placeholder="Accessories">
+                </label>
+              </div>
+              <div class="form-grid-2">
+                <label>
+                  Product Name
+                  <input id="admin-prod-name" type="text" required maxlength="100" placeholder="Aluminum Laptop Stand">
+                </label>
+                <label>
+                  Price (USD)
+                  <input id="admin-prod-price" type="number" step="0.01" min="0.01" required placeholder="120.00">
+                </label>
+              </div>
+              <label>
+                Image URL or Asset Path (optional)
+                <input id="admin-prod-image" type="text" placeholder="https://example.com/stand.jpg">
+              </label>
+              <label>
+                Description
+                <textarea id="admin-prod-desc" rows="2" required maxlength="500" placeholder="Product details"></textarea>
+              </label>
+              <label class="checkbox-row">
+                <input id="admin-prod-instock" type="checkbox" checked>
+                <span>In stock and available for purchase</span>
+              </label>
+              <button type="submit" id="admin-prod-submit" class="btn-secondary">Add Product</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="admin-column">
+          <div class="surface-card">
+            <div class="form-header">
+              <h2 class="section-title">Account Directory</h2>
+              <span id="admin-user-count" class="muted-meta tabular-num">0 accounts</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="surface-card">
+            <div class="form-header">
+              <h2 class="section-title">Catalog Products</h2>
+              <span id="admin-product-count" class="muted-meta tabular-num">0 products</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>Product</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="admin-products-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
+
+  <!-- CART SLIDE-OVER DRAWER (USER) -->
+  <div id="cart-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="cart-drawer" class="cart-drawer hidden" aria-label="Shopping Cart">
+    <div class="drawer-head">
+      <div>
+        <p class="eyebrow-text">Active Cart</p>
+        <h2 id="cart-drawer-title" class="section-title">Your Cart</h2>
+      </div>
+      <button type="button" id="btn-close-cart" class="btn-ghost">Close</button>
+    </div>
+
+    <div id="cart-empty-state" class="drawer-empty">
+      <p>Your cart is empty. Add products from the catalog to begin an order.</p>
+    </div>
+
+    <div id="cart-filled-state" class="drawer-body hidden">
+      <p id="cart-order-key" class="mono-id"></p>
+      <ul id="cart-items-list" class="cart-items"></ul>
+      <div class="cart-note-box">
+        <label>
+          Delivery Address (required to pay)
+          <textarea id="cart-address-input" rows="2" required maxlength="300" placeholder="Street, apartment, city, postal code"></textarea>
+        </label>
+        <label>
+          Order Note
+          <input id="cart-note-input" type="text" maxlength="500" placeholder="Optional delivery instructions">
+        </label>
+      </div>
+    </div>
+
+    <div id="cart-footer" class="drawer-foot hidden">
+      <div class="subtotal-row">
+        <span>Total</span>
+        <strong id="cart-subtotal" class="tabular-num">$0.00</strong>
+      </div>
+      <button type="button" id="btn-cart-pay" class="btn-primary full-width">Pay &amp; Submit Order</button>
+    </div>
+  </aside>
+
   <script src="/js/auth.js"></script>
 </body>
 </html>

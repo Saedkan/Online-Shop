@@ -1,41 +1,37 @@
 package org.example.persistence;
 
-import org.example.config.PersistenceConfig;
+import org.example.domain.Order;
 import org.example.domain.OrderStatus;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.context.annotation.Import;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * Slice test: JPA / Hibernate / repository only, not the full application.
- * Uses the real PostgreSQL from the dev profile (no H2).
- * Needs {@code docker compose up -d}.
- */
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(PersistenceConfig.class)
 class OrderJpaRepositorySliceTest {
 
-    @Autowired
-    private OrderJpaRepository repository;
-
     @Test
-    void savesAndFindsByBusinessKey() {
-        UUID id = UUID.randomUUID();
-        repository.saveAndFlush(new OrderEntity(id, "ORD-SLICE", OrderStatus.CART, "Slice", "Notes"));
+    void mapsOrderEntityWithItemsAndAddressToDomain() {
+        UUID orderId = UUID.randomUUID();
+        UUID productId = UUID.randomUUID();
+        Instant now = Instant.now();
 
-        assertThat(repository.findByBusinessKey("ORD-SLICE"))
-                .isPresent()
-                .get()
-                .extracting(OrderEntity::getId, OrderEntity::getStatus, OrderEntity::getTitle)
-                .containsExactly(id, OrderStatus.CART, "Slice");
-        assertThat(repository.countByBusinessKey("ORD-SLICE")).isEqualTo(1);
-        assertThat(repository.findByBusinessKey("ORD-MISSING")).isEmpty();
+        OrderEntity entity = new OrderEntity(
+                orderId, "ORD-2001", "alice", OrderStatus.CART,
+                "Lamp (x1)", "Desk setup", "742 Evergreen Terrace",
+                BigDecimal.valueOf(210), now, now
+        );
+        entity.getItems().add(new OrderItemEntity(
+                UUID.randomUUID(), entity, productId, "LT-LMP-02", "Cantilever LED Task Lamp",
+                BigDecimal.valueOf(210), 1
+        ));
+
+        Order domain = OrderMapper.toDomain(entity);
+        assertEquals("ORD-2001", domain.businessKey());
+        assertEquals("742 Evergreen Terrace", domain.deliveryAddress());
+        assertEquals(1, domain.items().size());
+        assertEquals("LT-LMP-02", domain.items().get(0).sku());
     }
 }
