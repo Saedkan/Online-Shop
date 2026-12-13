@@ -12,7 +12,13 @@ Order management & marketplace application built with **Java 21**, **Spring Boot
 
 ## Quick Start with Docker Compose (Recommended)
 
-Starts **PostgreSQL 16** (with Flyway migrations `V1`–`V5`) and the **Spring Boot** application on `http://localhost:8080/`:
+1. Create `.env` from the template and set a strong `CSS_DB_PASSWORD` and `CSS_JWT_SECRET` (32+ characters):
+
+```bash
+cp .env.example .env
+```
+
+2. Build and start **PostgreSQL 16** (with Flyway migrations `V1`–`V5`) and the hardened **Spring Boot** container on `http://127.0.0.1:8080/`:
 
 ```bash
 docker compose up --build -d

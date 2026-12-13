@@ -52,7 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/bootstrap-status").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/bootstrap-manager").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/catalog").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/", "/index.html", "/css/**", "/js/**", "/src/assets/images/**", "/favicon.ico")
                         .permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**",

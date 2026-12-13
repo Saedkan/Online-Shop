@@ -13,5 +13,6 @@ spring:
 css:
   jwt:
     secret: ${CSS_JWT_SECRET}
+    ttl-seconds: ${CSS_JWT_TTL_SECONDS:900}
   downstream:
     base-url: ${CSS_DOWNSTREAM_URL:}

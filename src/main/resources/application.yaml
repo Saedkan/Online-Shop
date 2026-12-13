@@ -18,11 +18,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info
 
 css:
-  jwt:
-    secret: ${CSS_JWT_SECRET:online-shop-dev-jwt-secret-key-change-in-prod-0123456789}
-    ttl-seconds: ${CSS_JWT_TTL_SECONDS:900}
   downstream:
     base-url: ${CSS_DOWNSTREAM_URL:}

@@ -1,36 +1,57 @@
 services:
   postgres:
     image: postgres:16
+    env_file:
+      - .env
     environment:
-      POSTGRES_DB: css
-      POSTGRES_USER: css
-      POSTGRES_PASSWORD: css
+      POSTGRES_DB: ${POSTGRES_DB:-css}
+      POSTGRES_USER: ${CSS_DB_USER:-css}
+      POSTGRES_PASSWORD: ${CSS_DB_PASSWORD:?Set CSS_DB_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      - backend
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U css -d css"]
+      test: ["CMD-SHELL", "pg_isready -U $${CSS_DB_USER:-css} -d $${POSTGRES_DB:-css}"]
       interval: 5s
       timeout: 3s
       retries: 10
 
   app:
     build: .
+    env_file:
+      - .env
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      CSS_DB_URL: jdbc:postgresql://postgres:5432/css
-      CSS_DB_USER: css
-      CSS_DB_PASSWORD: css
-      CSS_JWT_SECRET: ${CSS_JWT_SECRET:-online-shop-docker-secret-change-me-0123456789}
+      CSS_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-css}
+      CSS_DB_USER: ${CSS_DB_USER:-css}
+      CSS_DB_PASSWORD: ${CSS_DB_PASSWORD:?Set CSS_DB_PASSWORD in .env}
+      CSS_JWT_SECRET: ${CSS_JWT_SECRET:?Set CSS_JWT_SECRET (32+ chars) in .env}
       CSS_DOWNSTREAM_URL: ${CSS_DOWNSTREAM_URL:-}
       DEV_CLERK_PASSWORD: ${DEV_CLERK_PASSWORD:-}
       DEV_MANAGER_PASSWORD: ${DEV_MANAGER_PASSWORD:-}
+    networks:
+      - backend
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  backend:
+    driver: bridge
 
 volumes:
   pgdata:

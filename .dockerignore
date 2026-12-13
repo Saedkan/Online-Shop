@@ -2,6 +2,8 @@ target
 .git
 .idea
 .env
+.env.*
+!.env.example
 *.md
 node_modules
 dist

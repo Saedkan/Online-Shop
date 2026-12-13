@@ -27,7 +27,8 @@ target/
 
 ### .env & AI Studio runner ###
 .env
-.env.local
+.env.*
+!.env.example
 *.local.yaml
 metadata.json
 .aistudio/

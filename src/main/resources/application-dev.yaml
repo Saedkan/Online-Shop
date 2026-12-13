@@ -1,5 +1,12 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: ${CSS_DB_URL:jdbc:postgresql://localhost:5432/css}
-    username: ${CSS_DB_USER:css}
-    password: ${CSS_DB_PASSWORD:css}
+    username: ${CSS_DB_USER}
+    password: ${CSS_DB_PASSWORD}
+
+css:
+  jwt:
+    secret: ${CSS_JWT_SECRET}
+    ttl-seconds: ${CSS_JWT_TTL_SECONDS:900}
