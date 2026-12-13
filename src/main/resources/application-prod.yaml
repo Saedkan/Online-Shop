@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: ${CSS_DB_URL}
+    url: jdbc:postgresql://${CSS_DB_HOST}:${CSS_DB_PORT}/${CSS_DB_NAME}
     username: ${CSS_DB_USER}
     password: ${CSS_DB_PASSWORD}
   jpa:
