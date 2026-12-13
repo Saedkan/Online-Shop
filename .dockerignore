@@ -2,4 +2,14 @@ target
 .git
 .idea
 .env
+.env.*
+!.env.example
 *.md
+node_modules
+dist
+package.json
+package-lock.json
+tsconfig.json
+server.ts
+metadata.json
+.aistudio

@@ -1,38 +1,28 @@
 package org.example.domain;
 
-public class OrderPolicy {
+import java.util.Set;
 
-    public OrderStatus move(OrderId id, OrderStatus from, OrderStatus to) {
-        if (id == null) {
-            throw new IllegalArgumentException("Order ID cannot be null");
+public final class OrderPolicy {
+
+    private OrderPolicy() {
+    }
+
+    public static boolean canTransition(OrderStatus from, OrderStatus to, Set<String> roles) {
+        if (from == null || to == null || roles == null) {
+            return false;
         }
-
-        if (from == null || to == null) {
-            throw new IllegalArgumentException("Order status cannot be null");
+        if (from == OrderStatus.CATALOG && to == OrderStatus.CART) {
+            return roles.contains("USER");
         }
-
         if (from == OrderStatus.CART && to == OrderStatus.PAID) {
-            return to;
+            return roles.contains("USER");
         }
-
         if (from == OrderStatus.PAID && to == OrderStatus.SHIPPED) {
-            return to;
+            return roles.contains("CLERK");
         }
-
-        if (from == OrderStatus.DELIVERED && to == OrderStatus.RETURNED) {
-            throw new IllegalStateException(
-                    "Cannot return a delivered order directly. Please use the separate return process."
-            );
+        if (from == OrderStatus.SHIPPED && to == OrderStatus.DELIVERED) {
+            return roles.contains("MANAGER");
         }
-
-        if (from == OrderStatus.SHIPPED && to == OrderStatus.CART) {
-            throw new IllegalStateException(
-                    "Cannot move a shipped order back to cart. Order is already in logistics."
-            );
-        }
-
-        throw new IllegalStateException(
-                "Invalid order status transition: " + from + " → " + to
-        );
+        return false;
     }
 }

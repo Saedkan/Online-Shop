@@ -1,15 +1,10 @@
 package org.example.outbound;
 
 import org.example.domain.DownstreamRejected;
-import org.example.domain.DownstreamUnavailable;
-import org.slf4j.MDC;
+import org.example.handler.CorrelationIds;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-/**
- * One RestClient for the downstream base URL. Connect and read timeouts are both
- * {@link DownstreamProperties#timeout()}. There is no second timeout property.
- */
 public final class DownstreamClients {
 
     private DownstreamClients() {
@@ -17,26 +12,23 @@ public final class DownstreamClients {
 
     public static RestClient downstream(RestClient.Builder builder, DownstreamProperties props) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(props.timeout());
-        factory.setReadTimeout(props.timeout());
-        return builder
-                .baseUrl(props.baseUrl())
+        factory.setConnectTimeout(props.connectTimeout());
+        factory.setReadTimeout(props.readTimeout());
+        RestClient.Builder configured = builder
                 .requestFactory(factory)
-                .requestInterceptor((req, body, exec) -> {
-                    String id = MDC.get("correlationId");
-                    if (id != null) {
-                        req.getHeaders().set("X-Correlation-Id", id);
+                .requestInitializer(request -> {
+                    String cid = CorrelationIds.current();
+                    if (!"none".equals(cid)) {
+                        request.getHeaders().set(CorrelationIds.HEADER, cid);
                     }
-                    return exec.execute(req, body);
-                })
-                .build();
+                });
+        if (props.baseUrl() != null && !props.baseUrl().isBlank()) {
+            configured.baseUrl(props.baseUrl().trim());
+        }
+        return configured.build();
     }
 
-    /** Maps an HTTP status. Callers translate Spring exceptions before they get here. */
-    public static RuntimeException map(int status) {
-        if (status == 429 || status >= 500) {
-            return new DownstreamUnavailable("downstream " + status);
-        }
-        return new DownstreamRejected("downstream " + status);
+    public static RuntimeException map(int statusCode) {
+        return new DownstreamRejected("downstream returned HTTP " + statusCode);
     }
 }

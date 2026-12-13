@@ -1,10 +1,23 @@
 package org.example.domain;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
-/**
- * The order as the domain sees it. Plain Java: no Spring, no JPA, no Jackson.
- * The web layer maps it to a response record, the persistence layer maps the entity to it.
- */
-public record Order(UUID id, String businessKey, OrderStatus status, String title, String description) {
+public record Order(
+        UUID id,
+        String businessKey,
+        String ownerUsername,
+        OrderStatus status,
+        String title,
+        String description,
+        String deliveryAddress,
+        List<OrderItem> items,
+        BigDecimal totalAmount,
+        String shippedBy,
+        String deliveredBy,
+        Instant createdAt,
+        Instant updatedAt
+) {
 }
